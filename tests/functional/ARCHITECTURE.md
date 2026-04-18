@@ -1,157 +1,151 @@
 # Prototype Architecture
 
-This document describes the current prototype architecture for Braidpool functional testing and how it will be extended.
+This document describes the current prototype architecture for Braidpool functional testing.
 
-## Scope of current prototype
+It is aligned with the final proposal design (Execution, Infra, Scenario, Runtime layers) and maps to the code currently present in this branch.
 
-Current scope is intentionally infrastructure-first:
+## Scope
 
-1. Local subprocess spawning.
-2. Config-driven node selection and network options.
-3. Resource and cleanup management.
-4. Deterministic run directories.
-5. Scenario plugin layer for extendable test flows.
-6. Extensible base for API/simulator integration.
+This prototype currently focuses on infrastructure reliability and reproducible execution:
 
-## Current component architecture
+1. Spawn and manage local subprocesses for test nodes.
+2. Apply profile-driven node configuration and node selection controls.
+3. Enforce deterministic startup/teardown and cleanup behavior.
+4. Persist deterministic artifacts for debugging and review.
+5. Support scenario-driven checks through a plugin-style scenario layer.
+
+## Layered architecture
 
 ```mermaid
-flowchart TB
-    CLI[run_functional_prototype.py]
-    CFG[config.py profile loader]
-    SEL[node selection only/enable/disable]
-    PM[process_manager.py]
-   SCN[scenarios.py plugin layer]
-    WT[waiters.py]
-    ART[artifacts.py]
-   JSON[run_metadata.json resource_snapshots.json scenario_result.json]
+flowchart LR
+    subgraph L1[Execution Layer]
+        ENTRY[scripts/sob/run_braidpool_prototype_checks.sh]
+        RUNNER[tests/test_runner.py]
+    end
 
-    NODEA[spawned node process A]
-    NODEB[spawned node process B]
+    subgraph L2[Infra Layer]
+        CFG[framework/config.py]
+        PM[framework/process_manager.py]
+        WT[framework/waiters.py]
+        ART[framework/artifacts.py]
+    end
 
-    CLI --> CFG
-    CFG --> SEL
-    SEL --> PM
-   CLI --> SCN
-   SCN --> PM
-   SCN --> WT
+    subgraph L3[Scenario Layer]
+        SCN[framework/scenarios.py]
+        RES[scenario_result.json]
+    end
+
+    subgraph L4[Runtime Layer]
+        N1[Node subprocess A]
+        N2[Node subprocess B]
+    end
+
+    ENTRY --> RUNNER
+    RUNNER --> CFG
+    RUNNER --> PM
+    RUNNER --> SCN
     PM --> WT
     PM --> ART
-    ART --> JSON
-    PM --> NODEA
-    PM --> NODEB
+    PM --> N1
+    PM --> N2
+    SCN --> WT
+    SCN --> RES
+    ART --> RES
 ```
 
-## Process lifecycle sequence
+## Execution flow
 
 ```mermaid
 sequenceDiagram
     participant U as User/CI
-    participant R as Prototype Runner
-    participant C as Config Loader
-    participant P as Process Manager
-    participant N as Node Subprocesses
-    participant A as Artifact Writer
+    participant E as Prototype script
+    participant R as test_runner.py
+    participant C as config.py
+    participant P as process_manager.py
+    participant N as Node processes
+    participant A as Artifact files
 
-    U->>R: start with profile and node toggles
-    R->>C: load TOML profile
-    C-->>R: resolved config
+    U->>E: run prototype-checks
+    E->>E: run cargo and pytest suites
+    E->>R: run scenario command
+    R->>C: load profile + apply node selection
     R->>P: start enabled nodes
-    P->>N: spawn processes
-    P->>P: run startup checks
-    P->>A: write metadata and snapshots
+    P->>N: spawn subprocesses
+    P->>P: startup checks
+    R->>A: write run metadata
+    R->>R: execute scenario
+    R->>A: write scenario result
     R->>P: stop all nodes
-    P->>N: terminate then kill fallback if needed
-    P->>A: write final status artifacts
+    P->>A: write resource snapshots and final logs
 ```
 
-## Deterministic artifact layout
+## Runtime entrypoints
 
-```mermaid
-flowchart LR
-    ROOT[tests/artifacts]
-    PROFILE[profile name]
-    RUN[run_id]
-    LOGS[logs]
-    NODES[nodes]
-    META[run_metadata.json]
-    RES[resource_snapshots.json]
+1. `docker compose run --rm prototype-checks`
+   - Main one-command execution path for reviewers.
+2. `docker compose run --rm sob-dev`
+   - Interactive container for manual debug runs.
+3. `bash scripts/sob/run_braidpool_prototype_checks.sh`
+   - Single script entrypoint used by `prototype-checks`.
 
-    ROOT --> PROFILE --> RUN
-    RUN --> LOGS
-    RUN --> NODES
-    RUN --> META
-    RUN --> RES
-```
+## Artifact structure
 
-## Mapping to design requirements
+Script-level artifacts are written to:
 
-1. Spawn single/multiple Braidpool + Bitcoin nodes:
-   - Implemented in process manager using per-node commands from profile.
-2. Network configuration + opt-in/out options:
-   - Implemented via TOML node args and node selection controls.
-3. Resource management and cleanup:
-   - Implemented via snapshots and terminate/kill fallback logic.
-4. Deterministic test directories:
-   - Implemented by `<artifacts_root>/<profile>/<run_id>` structure.
-5. Extensibility toward API/simulator tests:
-   - Preserved through profile model and decoupled runner/manager modules.
+`tests/artifacts/prototype-checks/<run_id>/`
 
-## Current status
+Key outputs:
 
-Done:
+1. `SUMMARY.txt`
+2. `logs/cargo-test-workspace.log`
+3. `logs/pytest-braidpool.log`
+4. `logs/prototype-mock-run.log`
 
-1. Core orchestration framework modules.
-2. Profile and selection model.
-3. Artifact + resource snapshot plumbing.
-4. Scenario plugin hooks (`idle`, `startup-health`) with scenario result artifacts.
-5. Harness self-tests in pytest.
+Runner-level artifacts are nested under:
 
-Pending (next extension stage):
+`tests/artifacts/prototype-checks/<run_id>/prototype-runs/prototype-mock/<run_id>/`
 
-1. Add probes/assertion layer for:
-   - RPC readiness and expected responses
-   - ZMQ event propagation
-   - P2P handshake and peer state assertions
-2. Add scenario suite covering:
-   - startup/teardown smoke
-   - two-node connectivity
-   - hashblock to getblocktemplate integration
-   - retry/backoff behavior
-3. Add plugin extension points for simulator/API checks.
+Key outputs:
 
-## Extension path
+1. `run_metadata.json`
+2. `resource_snapshots.json`
+3. `scenario_result.json`
+4. `logs/*.stdout.log`
+5. `logs/*.stderr.log`
+6. `nodes/`
 
-```mermaid
-flowchart LR
-    P0[Current prototype infra]
-    P1[Add probes and assertions]
-    P2[Add real Braidpool+bitcoind scenarios]
-    P3[Add simulator/API scenario plugins]
-    P4[CI integration and competency gate]
+## Mapping to requirements
 
-    P0 --> P1 --> P2 --> P3 --> P4
-```
+1. Spawn single or multiple nodes:
+   - Implemented by per-node command definitions in profile files and process manager lifecycle control.
+2. Opt-in and opt-out network/runtime behavior:
+   - Implemented by profile defaults plus CLI node selection (`only`, `enable`, `disable`).
+3. Resource handling and cleanup:
+   - Implemented by deterministic stop order, terminate/kill fallback, and resource snapshot capture.
+4. Deterministic data directories:
+   - Implemented by profile/run-id based artifact paths.
 
-## Planned extension architecture
+## Current implementation status
 
-```mermaid
-flowchart TB
-    Runner[Runner]
-    Config[Config profiles]
-    ProcMgr[Process manager]
-    Probe[RPC/ZMQ/P2P probes]
-    Assert[Scenario assertions]
-    Sim[Simulator/API plugin]
-    Report[CI reports and artifacts]
+Completed in this prototype:
 
-    Runner --> Config
-    Runner --> ProcMgr
-    Runner --> Probe
-    Probe --> Assert
-    Runner --> Sim
-    Runner --> Report
-    ProcMgr --> Report
-    Probe --> Report
-    Assert --> Report
-```
+1. Core runner and framework modules.
+2. Profile-driven node selection and runtime controls.
+3. Scenario execution for `idle` and `startup-health`.
+4. Deterministic artifact generation with metadata and resource snapshots.
+5. End-to-end harness tests in pytest.
+
+Planned next extensions:
+
+1. Add dedicated probes/assertions for RPC, ZMQ, and P2P verification.
+2. Add scenario suites for template refresh and peer communication behavior.
+3. Add CI-friendly report outputs (JUnit/summary).
+
+## Naming note
+
+The proposal draft uses `functional.*` profile naming as a target style.
+
+Current implementation in this branch uses:
+
+1. `tests/config/prototype.local.toml`
+2. `tests/config/prototype.mock.toml`
