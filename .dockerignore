@@ -1,0 +1,28 @@
+.git
+.github
+.vscode
+
+# Build outputs
+target
+**/target
+result
+
+# Python artifacts
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/*.pyc
+**/*.pyo
+**/*.pyd
+
+# Node artifacts
+dashboard/node_modules
+dashboard/dist
+
+# Local env files
+.env
+.env.*
+
+# OS/editor clutter
+.DS_Store
+Thumbs.db

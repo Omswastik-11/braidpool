@@ -1,0 +1,33 @@
+[profile]
+name = "prototype-mock"
+artifacts_root = "tests/artifacts"
+run_id = "mock"
+startup_timeout_sec = 10
+shutdown_timeout_sec = 5
+poll_interval_sec = 0.2
+
+[options]
+allow_optional_nodes = true
+profile_goal = "mock_subprocess_validation"
+
+[[nodes]]
+name = "mock-http-a"
+kind = "mock"
+enabled = true
+optional = false
+workdir = "."
+command = ["python3", "-m", "http.server"]
+args = ["19180", "--bind", "127.0.0.1"]
+check_port = 19180
+check_host = "127.0.0.1"
+
+[[nodes]]
+name = "mock-http-b"
+kind = "mock"
+enabled = false
+optional = true
+workdir = "."
+command = ["python3", "-m", "http.server"]
+args = ["19181", "--bind", "127.0.0.1"]
+check_port = 19181
+check_host = "127.0.0.1"
