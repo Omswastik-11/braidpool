@@ -1,3 +1,9 @@
+"""Process lifecycle manager for prototype functional test runs.
+
+This module owns subprocess startup, readiness checks, shutdown behavior,
+resource snapshots, and metadata output for deterministic debugging artifacts.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -19,6 +25,8 @@ except ImportError:  # pragma: no cover - fallback path for environments without
 
 @dataclass
 class ManagedProcess:
+    """Runtime state for one started node process and its log streams."""
+
     config: NodeProcessConfig
     command: list[str]
     datadir: Path
@@ -30,7 +38,11 @@ class ManagedProcess:
 
 
 class ProcessManager:
+    """Manage configured node subprocesses and run-level artifact generation."""
+
     def __init__(self, profile: ProfileConfig, *, clean_artifacts: bool = True) -> None:
+        """Initialize manager state and prepare run directories."""
+
         self.profile = profile
         self.layout: RunLayout = prepare_run_layout(profile, clean_existing=clean_artifacts)
         self.processes: dict[str, ManagedProcess] = {}
@@ -38,15 +50,21 @@ class ProcessManager:
         self.resource_snapshots: list[dict[str, Any]] = []
 
     def __enter__(self) -> ProcessManager:
+        """Support context manager usage for deterministic setup/teardown."""
+
         return self
 
     def __exit__(self, exc_type, exc, _tb) -> None:
+        """Ensure processes are stopped and final metadata is persisted on exit."""
+
         status = "failed" if exc else "completed"
         self.stop_all()
         self.snapshot_resources(note="post-stop")
         self.write_metadata(status=status)
 
     def _resolve_workdir(self, workdir: str | None) -> Path:
+        """Resolve optional node workdir relative to repository root."""
+
         if workdir is None:
             return self.profile.repo_root
         raw = Path(workdir)
@@ -55,6 +73,8 @@ class ProcessManager:
         return (self.profile.repo_root / raw).resolve()
 
     def _build_env(self, config: NodeProcessConfig, datadir: Path) -> dict[str, str]:
+        """Build effective environment for a node process with framework defaults."""
+
         env = dict(os.environ)
         env.update(config.env)
         env.setdefault("BRAIDPOOL_TEST_NODE", config.name)
@@ -62,6 +82,8 @@ class ProcessManager:
         return env
 
     def _wait_for_node_startup(self, managed: ManagedProcess) -> None:
+        """Wait for node startup either via TCP probe or process-alive condition."""
+
         config = managed.config
         timeout_sec = config.startup_timeout_sec or self.profile.startup_timeout_sec
 
@@ -82,12 +104,16 @@ class ProcessManager:
         )
 
     def _close_streams(self, managed: ManagedProcess) -> None:
+        """Close stdout/stderr file streams for a managed process."""
+
         if not managed.stdout_stream.closed:
             managed.stdout_stream.close()
         if not managed.stderr_stream.closed:
             managed.stderr_stream.close()
 
     def start_node(self, config: NodeProcessConfig) -> ManagedProcess:
+        """Start one node process, wait for startup readiness, and register it."""
+
         if config.name in self.processes:
             raise ValueError(f"Node '{config.name}' already started")
 
@@ -136,6 +162,8 @@ class ProcessManager:
         return managed
 
     def start_enabled_nodes(self) -> list[str]:
+        """Start all enabled nodes from the profile and record startup failures."""
+
         started: list[str] = []
         self.start_failures.clear()
 
@@ -152,6 +180,8 @@ class ProcessManager:
         return started
 
     def _terminate_process_tree(self, process: subprocess.Popen[str]) -> None:
+        """Terminate a process (and children when available) within timeout bounds."""
+
         if process.poll() is not None:
             return
 
@@ -187,6 +217,8 @@ class ProcessManager:
             process.wait(timeout=timeout_sec)
 
     def stop_node(self, name: str) -> None:
+        """Stop one managed node and release associated file handles."""
+
         managed = self.processes.get(name)
         if managed is None:
             return
@@ -196,10 +228,14 @@ class ProcessManager:
         self.processes.pop(name, None)
 
     def stop_all(self) -> None:
+        """Stop all managed nodes in reverse start order."""
+
         for name in list(self.processes.keys())[::-1]:
             self.stop_node(name)
 
     def leaked_processes(self) -> list[str]:
+        """Return names of processes that are still running after shutdown attempts."""
+
         leaked: list[str] = []
         for name, managed in self.processes.items():
             if managed.process.poll() is None:
@@ -207,6 +243,8 @@ class ProcessManager:
         return leaked
 
     def snapshot_resources(self, *, note: str = "") -> dict[str, Any]:
+        """Capture a point-in-time resource snapshot for all managed processes."""
+
         snapshot: dict[str, Any] = {
             "note": note,
             "time_utc": datetime.now(timezone.utc).isoformat(),
@@ -240,6 +278,8 @@ class ProcessManager:
         return snapshot
 
     def write_metadata(self, *, status: str) -> None:
+        """Write run metadata for current profile, node selection, and status."""
+
         payload = {
             "status": status,
             "profile": {

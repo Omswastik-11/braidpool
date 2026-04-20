@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+"""CLI entrypoint for executing prototype functional scenarios and collecting artifacts."""
+
 from __future__ import annotations
 
 import argparse
@@ -13,6 +15,8 @@ from framework.scenarios import available_scenarios, run_named_scenario
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    """Create and return the command-line parser for prototype test runs."""
+
     scenario_help = ", ".join(available_scenarios())
     parser = argparse.ArgumentParser(
         description="Prototype functional test harness for spawning local Braidpool/Bitcoin subprocesses.",
@@ -63,6 +67,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _resolve_profile_path(profile_arg: str) -> Path:
+    """Resolve profile path arguments relative to the tests directory."""
+
     profile_path = Path(profile_arg)
     if profile_path.is_absolute():
         return profile_path
@@ -70,6 +76,8 @@ def _resolve_profile_path(profile_arg: str) -> Path:
 
 
 def _print_profile_summary(profile) -> None:
+    """Print the resolved profile and node settings for dry-run inspection."""
+
     print(f"Profile: {profile.name}")
     print(f"Run ID: {profile.run_id}")
     print(f"Artifacts root: {profile.artifacts_root}")
@@ -85,6 +93,8 @@ def _print_profile_summary(profile) -> None:
 
 
 def main() -> int:
+    """Run the prototype scenario lifecycle and return a process exit code."""
+
     parser = _build_parser()
     args = parser.parse_args()
 

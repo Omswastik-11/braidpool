@@ -1,3 +1,9 @@
+"""Profile and node configuration helpers for the prototype test harness.
+
+This module loads TOML profile files, applies optional CLI overrides,
+validates node configuration, and exposes node selection controls.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -8,6 +14,8 @@ import tomllib
 
 @dataclass
 class NodeProcessConfig:
+    """Runtime process configuration for a single managed node."""
+
     name: str
     command: list[str]
     args: list[str] = field(default_factory=list)
@@ -23,6 +31,8 @@ class NodeProcessConfig:
 
 @dataclass
 class ProfileConfig:
+    """Resolved profile configuration used by the process manager and runner."""
+
     name: str
     repo_root: Path
     artifacts_root: Path
@@ -34,10 +44,14 @@ class ProfileConfig:
     nodes: list[NodeProcessConfig] = field(default_factory=list)
 
     def enabled_nodes(self) -> list[NodeProcessConfig]:
+        """Return only nodes that are currently enabled after selection rules."""
+
         return [node for node in self.nodes if node.enabled]
 
 
 def _resolve_path(path_value: str, base_dir: Path) -> Path:
+    """Resolve a profile path value relative to the provided base directory."""
+
     raw = Path(path_value)
     if raw.is_absolute():
         return raw
@@ -45,6 +59,8 @@ def _resolve_path(path_value: str, base_dir: Path) -> Path:
 
 
 def _set_nested_value(data: dict[str, Any], key_path: str, value: Any) -> None:
+    """Set a dotted key path into a nested dictionary, creating tables as needed."""
+
     current: dict[str, Any] = data
     parts = key_path.split(".")
     for key in parts[:-1]:
@@ -55,6 +71,8 @@ def _set_nested_value(data: dict[str, Any], key_path: str, value: Any) -> None:
 
 
 def _apply_overrides(raw: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    """Apply dotted-key overrides to raw parsed TOML configuration data."""
+
     updated = dict(raw)
     for key_path, value in overrides.items():
         _set_nested_value(updated, key_path, value)
@@ -62,6 +80,8 @@ def _apply_overrides(raw: dict[str, Any], overrides: dict[str, Any]) -> dict[str
 
 
 def _coerce_nodes(raw_nodes: list[dict[str, Any]]) -> list[NodeProcessConfig]:
+    """Validate and coerce raw TOML node tables into dataclass instances."""
+
     nodes: list[NodeProcessConfig] = []
     seen_names: set[str] = set()
 
@@ -105,6 +125,11 @@ def load_profile(
     repo_root: str | Path | None = None,
     overrides: dict[str, Any] | None = None,
 ) -> ProfileConfig:
+    """Load and validate a profile TOML file into a resolved ProfileConfig.
+
+    Optional overrides can update nested profile fields before final coercion.
+    """
+
     path = Path(profile_path).resolve()
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
 
@@ -145,6 +170,8 @@ def apply_node_selection(
     enable_nodes: list[str] | None = None,
     disable_nodes: list[str] | None = None,
 ) -> None:
+    """Apply only/enable/disable selection lists onto profile node states in-place."""
+
     only = set(only_nodes or [])
     enable = set(enable_nodes or [])
     disable = set(disable_nodes or [])

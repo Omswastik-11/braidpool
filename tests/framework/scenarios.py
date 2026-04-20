@@ -1,3 +1,5 @@
+"""Scenario registry and execution logic for prototype functional runs."""
+
 from __future__ import annotations
 
 from typing import Any, Callable
@@ -12,6 +14,8 @@ ScenarioHandler = Callable[[ProcessManager, float], dict[str, Any]]
 
 
 def _probe_http_health(host: str, port: int, timeout_sec: float) -> tuple[bool, int | None, str | None]:
+    """Perform a minimal HTTP probe used as runtime interaction evidence."""
+
     conn = http.client.HTTPConnection(host, port, timeout=timeout_sec)
     try:
         conn.request("GET", "/")
@@ -25,6 +29,8 @@ def _probe_http_health(host: str, port: int, timeout_sec: float) -> tuple[bool, 
 
 
 def _scenario_idle(manager: ProcessManager, duration_sec: float) -> dict[str, Any]:
+    """Baseline scenario that keeps started nodes alive for a short duration."""
+
     if duration_sec > 0:
         time.sleep(duration_sec)
 
@@ -36,6 +42,8 @@ def _scenario_idle(manager: ProcessManager, duration_sec: float) -> dict[str, An
 
 
 def _scenario_startup_health(manager: ProcessManager, duration_sec: float) -> dict[str, Any]:
+    """Scenario that verifies node process state, TCP readiness, and mock HTTP probe."""
+
     details: dict[str, dict[str, Any]] = {}
 
     for node in manager.profile.enabled_nodes():
@@ -103,10 +111,14 @@ SCENARIOS: dict[str, ScenarioHandler] = {
 
 
 def available_scenarios() -> list[str]:
+    """Return sorted scenario names that can be executed by the runner."""
+
     return sorted(SCENARIOS.keys())
 
 
 def run_named_scenario(name: str, manager: ProcessManager, duration_sec: float) -> dict[str, Any]:
+    """Execute a registered scenario by name and return its structured result."""
+
     handler = SCENARIOS.get(name)
     if handler is None:
         known = ", ".join(available_scenarios())
