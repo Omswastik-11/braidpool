@@ -1,0 +1,50 @@
+name: Prototype Functional Checks
+
+on:
+  push:
+    branches:
+      - main
+      - prototype-sdk
+    paths:
+      - tests/**
+      - scripts/sob/**
+      - docker/sob/Dockerfile
+      - docker-compose.yml
+      - .github/workflows/prototype-functional.yml
+  pull_request:
+    paths:
+      - tests/**
+      - scripts/sob/**
+      - docker/sob/Dockerfile
+      - docker-compose.yml
+      - .github/workflows/prototype-functional.yml
+  workflow_dispatch:
+
+jobs:
+  prototype-checks:
+    name: Docker prototype checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build sob-dev image
+        run: docker compose build sob-dev
+
+      - name: Run prototype checks
+        env:
+          RUN_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          SCENARIO: startup-health
+          DURATION_SEC: "1.0"
+        run: docker compose run --rm prototype-checks
+
+      - name: Upload prototype artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prototype-checks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tests/artifacts/prototype-checks/
+          if-no-files-found: warn
+          retention-days: 14
