@@ -1,3 +1,5 @@
+"""Functional tests covering profile parsing and process manager behavior."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,15 +12,21 @@ from framework.process_manager import ProcessManager
 
 
 def _q(value: str) -> str:
+    """Return TOML-safe quoted text used by inline profile builders."""
+
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
 
 
 def _arr(values: list[str]) -> str:
+    """Render a TOML inline string array from Python values."""
+
     return "[" + ", ".join(_q(v) for v in values) + "]"
 
 
 def _write_profile(tmp_path: Path, profile_name: str, run_id: str, nodes: list[dict[str, object]]) -> Path:
+    """Create a temporary profile TOML file tailored for one test scenario."""
+
     artifacts_root = (tmp_path / "artifacts").as_posix()
     lines = [
         "[profile]",
@@ -60,12 +68,16 @@ def _write_profile(tmp_path: Path, profile_name: str, run_id: str, nodes: list[d
 
 
 def _free_port() -> int:
+    """Allocate and return an available localhost TCP port for a test."""
+
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
 
 
 def test_profile_load_and_opt_in_out_selection(tmp_path: Path) -> None:
+    """Validate node enablement controls when loading and selecting profile nodes."""
+
     profile_path = _write_profile(
         tmp_path,
         profile_name="selection-test",
@@ -93,6 +105,8 @@ def test_profile_load_and_opt_in_out_selection(tmp_path: Path) -> None:
 
 
 def test_process_manager_spawns_and_cleans_single_process(tmp_path: Path) -> None:
+    """Verify one managed process starts, snapshots resources, and shuts down cleanly."""
+
     profile_path = _write_profile(
         tmp_path,
         profile_name="single-proc",
@@ -121,6 +135,8 @@ def test_process_manager_spawns_and_cleans_single_process(tmp_path: Path) -> Non
 
 
 def test_process_manager_waits_for_port_and_uses_deterministic_datadir(tmp_path: Path) -> None:
+    """Ensure TCP readiness checks and deterministic artifact datadir layout work."""
+
     port = _free_port()
     profile_path = _write_profile(
         tmp_path,
@@ -150,6 +166,8 @@ def test_process_manager_waits_for_port_and_uses_deterministic_datadir(tmp_path:
 
 
 def test_optional_node_failure_does_not_abort_startup(tmp_path: Path) -> None:
+    """Confirm optional node startup failures are recorded without aborting run startup."""
+
     missing_binary = str((Path(tempfile.gettempdir()) / "definitely_missing_bin").resolve())
     profile_path = _write_profile(
         tmp_path,
