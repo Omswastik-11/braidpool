@@ -40,6 +40,12 @@ jobs:
           DURATION_SEC: "1.0"
         run: docker compose run --rm prototype-checks
 
+      - name: Fix artifact permissions for upload
+        if: always()
+        run: |
+          sudo chown -R "$USER":"$USER" tests/artifacts/prototype-checks || true
+          sudo chmod -R a+rX tests/artifacts/prototype-checks || true
+
       - name: Upload prototype artifacts
         if: always()
         uses: actions/upload-artifact@v4
