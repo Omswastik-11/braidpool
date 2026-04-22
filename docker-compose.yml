@@ -1,0 +1,37 @@
+services:
+  sob-dev:
+    image: braidpool-sob-dev:latest
+    build:
+      context: .
+      dockerfile: docker/sob/Dockerfile
+    working_dir: /workspace/braidpool
+    volumes:
+      - ./:/workspace/braidpool
+      - sob_bitcoin_core:/workspace/bitcoin-core
+      - sob_cargo_registry:/usr/local/cargo/registry
+      - sob_cargo_git:/usr/local/cargo/git
+    tty: true
+    stdin_open: true
+
+  prototype-checks:
+    image: braidpool-sob-dev:latest
+    build:
+      context: .
+      dockerfile: docker/sob/Dockerfile
+    working_dir: /workspace/braidpool
+    volumes:
+      - ./:/workspace/braidpool
+      - sob_bitcoin_core:/workspace/bitcoin-core
+      - sob_cargo_registry:/usr/local/cargo/registry
+      - sob_cargo_git:/usr/local/cargo/git
+    command:
+      [
+        "bash",
+        "-c",
+        "bash scripts/sob/run_braidpool_prototype_checks.sh"
+      ]
+
+volumes:
+  sob_bitcoin_core:
+  sob_cargo_registry:
+  sob_cargo_git:

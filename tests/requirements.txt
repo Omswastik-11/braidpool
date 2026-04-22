@@ -1,6 +1,7 @@
 bidict==0.23.1
 matplotlib==3.10.1
 numpy==2.2.4
+psutil==5.9.8
 pytest==8.3.5
 scipy==1.15.2
 websockets==15.0
