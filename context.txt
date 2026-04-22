@@ -1,0 +1,117 @@
+Context for LLM.
+
+
+** main thing to rememer for me as a LLM**
+- User is applying for SoB project : https://www.summerofbitcoin.org/2026-org-details/briadpool/r/rec7nnl5CsMXRfEx6 functional testing framework .
+- He is going to submit Final_Proposal_SoB.md file . He is trying to refine it.
+- As a part of his proposal he is implimenting a prototype on this branch (prototype-sdk).
+- The prototype needs to be implement according to proposed solution section of proposal. So he is trying to implement some part of it to make application strong.
+- Current Branch status: we only need to change in tests/config tests/framework tests/functional dir and a ci file for prototype testing .github\workflows\prototype-functional.yml.
+- I need to always update this doc with Important points so that I will be not out of context in my tasks.
+- I need to keep the Final_Proposal_SoB.md file and the code and docs that is in this prototype written like a college student . I have to write in simple words and no AI's emojis evrywhere . keep clean and nice  
+
+Objective completed in this chat:
+- Updated proposal Section 11 to match current branch prototype architecture.
+- Aligned docs with implemented scenario-file + 3-node regtest flow.
+- Updated tests/functional/README.md with framework overview and usage instructions.
+- Removed all emojis from proposal and docs, keeping simple college-student writing style.
+
+Files updated:
+1) docs/Final_Proposal_SoB.md
+- Section 11 rewritten with concrete 3-node run evidence (run ID: prototype-check-20260422-133803)
+- Removed checkmark emojis, replaced with simple text
+- Added specific node startup evidence (PIDs, ports, logs)
+- Added Docker volume persistence details
+- Links to GitHub branch and CI workflow
+
+2) tests/functional/README.md
+- Updated with functional testing framework overview
+- Added description of 3-node scenario execution
+- Documented NetworkConfig and NodeManager classes
+- Added example commands for running 3-node test
+- Simple, clear language without emojis
+
+3) tests/functional/ARCHITECTURE.md
+- Updated layered architecture diagram with current class names
+- Added NetworkConfig and NodeManager class documentation
+- Added profile migration notes (functional.local.toml, functional.mock.toml)
+- Added scenario execution modes documentation
+- Example scenario_result.json output structure
+
+Current architecture snapshot (verified from code):
+- tests/test_runner.py:
+  - default profile: config/functional.local.toml
+  - supports --scenario-file and --scenario-func
+  - writes scenario_result.json with scenario_mode=file|builtin
+- tests/framework/config.py:
+  - ProfileConfig + NodeProcessConfig
+  - node selection via only/enable/disable
+- tests/framework/process_manager.py:
+  - start_enabled_nodes/start_node/stop_node/stop_all
+  - snapshot_resources and metadata writing
+  - stop_events persisted in run_metadata.json
+- tests/functional/scenarios/three_node_regtest.py:
+  - validates 3-node startup/readiness and records per-node evidence
+- tests/config/functional.local.toml:
+  - bitcoin-cpunet + braidpool-a + braidpool-b
+  - all default disabled, enabled by CLI/scripts
+
+Important run commands:
+A) Dedicated 3-node prototype run
+- bash scripts/sob/run_three_node_regtest_prototype.sh
+
+B) Main prototype checks (now 3-node by default)
+- bash scripts/sob/run_braidpool_prototype_checks.sh
+
+C) Full SoB flow
+- bash scripts/sob/run_all_sob_checks.sh --update-bitcoin
+
+D) Runner dry-run check
+- cd tests
+- python test_runner.py --profile config/functional.local.toml --enable-node bitcoin-cpunet --enable-node braidpool-a --enable-node braidpool-b --scenario-file functional/scenarios/three_node_regtest.py --dry-run
+
+Artifact locations to cite in proposal/evidence:
+- tests/artifacts/prototype-checks/<RUN_ID>/SUMMARY.txt
+- tests/artifacts/prototype-checks/<RUN_ID>/prototype-runs/functional-local/<RUN_ID>/run_metadata.json
+- tests/artifacts/prototype-checks/<RUN_ID>/prototype-runs/functional-local/<RUN_ID>/scenario_result.json
+- tests/artifacts/prototype-checks/<RUN_ID>/prototype-runs/functional-local/<RUN_ID>/resource_snapshots.json
+- per-node logs under .../logs/*.stdout.log and *.stderr.log
+
+Status and pending work:
+- Architecture alignment docs are now updated.
+- Performance optimization added:
+  1) docker-compose now mounts named volume sob_bitcoin_core at /workspace/bitcoin-core, so clone/build state persists across docker compose run --rm invocations.
+  2) scripts/sob/ensure_bitcoin_core.sh now skips configure/build when existing bitcoind and bitcoin-cli binaries already exist (unless --update or --force-build is used).
+- Startup issue resolved (prototype-checks 2026-04-22):
+  1) "No nodes are enabled" message was misleading; actual cause was start_failures with all nodes optional.
+  2) Root cause A: functional.local.toml used fixed datadir paths that did not exist for bitcoind startup.
+  3) Root cause B: braidpool nodes timed out while compiling during cargo run.
+  4) Fixes:
+     - tests/framework/process_manager.py expands {datadir} placeholder in command args.
+     - tests/config/functional.local.toml now uses -datadir={datadir} / --datadir={datadir}.
+     - tests/test_runner.py prints explicit startup failures when none started.
+     - scripts/sob/run_braidpool_prototype_checks.sh prebuilds node binary before lifecycle run.
+     - braidpool node startup timeout increased to 300 sec in functional.local.toml.
+- Bootstrap improvement (prototype-checks script):
+  1) scripts/sob/run_braidpool_prototype_checks.sh now auto-runs scripts/sob/ensure_bitcoin_core.sh --update when bitcoind is not found.
+  2) After bootstrap, script rechecks bitcoind in PATH and fails with clear message only if still unavailable.
+  3) CI/mounted-volume fix: check ensure script with -f (exists) and execute via `bash ...` instead of requiring executable bit (-x).
+- Latest successful 3-node run:
+  - run_id=prototype-check-20260422-133803
+  - summary=tests/artifacts/prototype-checks/prototype-check-20260422-133803/SUMMARY.txt
+  - zip bundle=tests/artifacts/prototype-checks/prototype-check-20260422-133803.zip
+- Full live 3-node proof run still depends on runtime prerequisites:
+  1) built bitcoind available
+  2) environment capacity for parallel startup
+- After full live run, update proposal text/screenshots with real run id + exact artifact filenames if needed.
+
+Agent reminder:
+- Always update this context file after major architecture/script/runtime workflow changes.
+- User applying for SoB, so all docs must be clean, simple writing (college-student level), NO emojis.
+- Core work was already pushed upstream: commit bf1e6db to prototype-sdk branch.
+- Docs updates (proposal, README, ARCHITECTURE) have been cleaned of emojis and refined.
+- Proposal Section 11 writing style updated to simpler language:
+  1) "What is implemented in this prototype"
+  2) "3-node run and artifact explanation"
+  3) "Next steps (during internship)"
+  Keep this tone for future edits: honest implementation status + clear artifact explanation + internship-focused next steps.

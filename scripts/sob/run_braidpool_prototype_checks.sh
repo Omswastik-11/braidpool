@@ -47,9 +47,9 @@ fi
 if ! command -v bitcoind >/dev/null 2>&1; then
     echo "[prototype] bitcoind not found in PATH"
     echo "[prototype] expected binary: ${BITCOIND_BIN}"
-    if [[ -x "${ENSURE_BITCOIN_SCRIPT}" ]]; then
+    if [[ -f "${ENSURE_BITCOIN_SCRIPT}" ]]; then
         echo "[prototype] bootstrapping Bitcoin Core via ensure_bitcoin_core.sh --update"
-        "${ENSURE_BITCOIN_SCRIPT}" --update
+        bash "${ENSURE_BITCOIN_SCRIPT}" --update
         if [[ -x "${BITCOIND_BIN}" ]]; then
             export PATH="$(dirname "${BITCOIND_BIN}"):${PATH}"
         fi
