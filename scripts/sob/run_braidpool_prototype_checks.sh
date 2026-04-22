@@ -20,6 +20,7 @@ LOG_DIR="${ARTIFACT_DIR}/logs"
 PROTOTYPE_RUN_ROOT="${ARTIFACT_DIR}/prototype-runs"
 PROTOTYPE_RUN_DIR="${PROTOTYPE_RUN_ROOT}/${PROTOTYPE_PROFILE_NAME}/${RUN_ID}"
 RUNNER_SCRIPT="${BRAIDPOOL_DIR}/tests/test_runner.py"
+ENSURE_BITCOIN_SCRIPT="${BRAIDPOOL_DIR}/scripts/sob/ensure_bitcoin_core.sh"
 
 mkdir -p "${LOG_DIR}"
 
@@ -46,7 +47,21 @@ fi
 if ! command -v bitcoind >/dev/null 2>&1; then
     echo "[prototype] bitcoind not found in PATH"
     echo "[prototype] expected binary: ${BITCOIND_BIN}"
-    echo "[prototype] build Bitcoin Core first (scripts/sob/ensure_bitcoin_core.sh --update)"
+    if [[ -x "${ENSURE_BITCOIN_SCRIPT}" ]]; then
+        echo "[prototype] bootstrapping Bitcoin Core via ensure_bitcoin_core.sh --update"
+        "${ENSURE_BITCOIN_SCRIPT}" --update
+        if [[ -x "${BITCOIND_BIN}" ]]; then
+            export PATH="$(dirname "${BITCOIND_BIN}"):${PATH}"
+        fi
+    else
+        echo "[prototype] missing ensure script: ${ENSURE_BITCOIN_SCRIPT}"
+        exit 1
+    fi
+fi
+
+if ! command -v bitcoind >/dev/null 2>&1; then
+    echo "[prototype] bitcoind still not found after bootstrap"
+    echo "[prototype] expected binary: ${BITCOIND_BIN}"
     exit 1
 fi
 

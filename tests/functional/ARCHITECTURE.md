@@ -24,20 +24,21 @@ flowchart LR
     end
 
     subgraph L2[Infra Layer]
-        CFG[framework/config.py]
-        PM[framework/process_manager.py]
+        CFG[framework/config.py<br/>NetworkConfig class]
+        PM[framework/process_manager.py<br/>NodeManager class]
         WT[framework/waiters.py]
         ART[framework/artifacts.py]
     end
 
     subgraph L3[Scenario Layer]
-        SCN[framework/scenarios.py]
+        SCN[framework/scenarios.py<br/>scenario-file execution]
         RES[scenario_result.json]
     end
 
     subgraph L4[Runtime Layer]
         N1[Node subprocess A]
         N2[Node subprocess B]
+        N3[Node subprocess C]
     end
 
     ENTRY --> RUNNER
@@ -48,6 +49,7 @@ flowchart LR
     PM --> ART
     PM --> N1
     PM --> N2
+    PM --> N3
     SCN --> WT
     SCN --> RES
     ART --> RES
@@ -141,11 +143,104 @@ Planned next extensions:
 2. Add scenario suites for template refresh and peer communication behavior.
 3. Add CI-friendly report outputs (JUnit/summary).
 
-## Naming note
+## Scenario Execution Modes
 
-The proposal draft uses `functional.*` profile naming as a target style.
+### Built-in Scenarios (framework/scenarios.py)
 
-Current implementation in this branch uses:
+Scenarios bundled with the framework:
+- `idle`: Spawns nodes and verifies TCP readiness (default)
+- `startup-health`: Comprehensive startup diagnostics
 
-1. `tests/config/prototype.local.toml`
-2. `tests/config/prototype.mock.toml`
+Usage:
+```bash
+python tests/test_runner.py --profile config/functional.local.toml --scenario idle
+```
+
+### Scenario Files (custom Python scripts)
+
+External scenario modules for protocol-specific testing:
+
+**Location**: `tests/functional/scenarios/*.py`
+
+**Format**: Each file exports a `run_scenario(manager, duration_sec)` function that:
+1. Receives a started `NodeManager` instance
+2. Performs test actions (RPC calls, P2P interactions, assertions)
+3. Returns a `scenario_result` dict with validation evidence
+
+**Example**: `three_node_regtest.py`
+```python
+def run_scenario(manager, duration_sec):
+    """Validates 3-node Bitcoin + Braidpool startup and P2P readiness."""
+    # Verify all required nodes started
+    # Check TCP connectivity for each node
+    # Record per-node evidence (PIDs, commands, log paths)
+    # Return validated_nodes dict
+```
+
+Usage:
+```bash
+python tests/test_runner.py \
+  --profile config/functional.local.toml \
+  --enable-node bitcoin-cpunet \
+  --enable-node braidpool-a \
+  --enable-node braidpool-b \
+  --scenario-file functional/scenarios/three_node_regtest.py \
+  --scenario-func run_scenario
+```
+
+The `scenario_result.json` output includes per-node metadata:
+```json
+{
+  "bitcoin-cpunet": {
+    "running": true,
+    "tcp_ready": true,
+    "pid": 431,
+    "command": [...],
+    "stdout_log": "...",
+    "check_host": "127.0.0.1",
+    "check_port": 18443
+  }
+}
+```
+
+## Core Framework Classes
+
+### NetworkConfig (formerly ProfileConfig)
+
+Located in `tests/framework/config.py`, this class represents a named test profile:
+
+- **Purpose**: Load and parse TOML profiles defining node topology and configurations
+- **Key methods**:
+  - `load_profile(profile_path)`: Load from file with node-specific configuration
+  - `apply_node_selection(only/enable/disable)`: Filter nodes based on CLI controls
+  - `validate()`: Ensure profile is well-formed
+- **Key fields**: `nodes` dict mapping node names to `NodeProcessConfig` dataclass
+- **Backward compatibility**: `ProfileConfig` alias still works for existing code
+
+### NodeManager (formerly ProcessManager)
+
+Located in `tests/framework/process_manager.py`, this class manages subprocess lifecycle:
+
+- **Purpose**: Spawn, monitor readiness, and teardown test nodes
+- **Key methods**:
+  - `start_enabled_nodes()`: Spawn all enabled nodes and perform readiness checks
+  - `start_node(name)`: Spawn a single node with TCP readiness validation
+  - `stop_all()`: Terminate and clean up all nodes
+- **Key features**:
+  - `{datadir}` placeholder expansion in command arguments
+  - Deterministic startup timeout per node (default 120s, braidpool nodes 300s)
+  - Resource snapshots captured on stop
+- **Backward compatibility**: `ProcessManager` alias still works for existing code
+
+## Profile Naming Convention
+
+The implementation has migrated from prototype-style naming to functional-style:
+
+- ✅ `tests/config/functional.local.toml` (was: prototype.local.toml)
+  - 3-node Bitcoin + Braidpool topology on localhost
+  - Nodes: bitcoin-cpunet, braidpool-a, braidpool-b
+  - All nodes default to disabled (enabled via CLI)
+  
+- ✅ `tests/config/functional.mock.toml` (was: prototype.mock.toml)
+  - Mock HTTP server topology for testing without real services
+  - Supports fast iteration on test scenarios
