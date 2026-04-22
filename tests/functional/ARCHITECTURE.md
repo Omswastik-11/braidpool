@@ -1,18 +1,20 @@
-# Prototype Architecture
+# Prototype TestFramework Architecture for SoB Proposal
 
-This document describes the current prototype architecture for Braidpool functional testing.
+This is the architecture note for the prototype testframework built for the SoB proposal.
 
-It is aligned with the final proposal design (Execution, Infra, Scenario, Runtime layers) and maps to the code currently present in this branch.
+The goal is simple: check that the proposed framework design works in real runs.
+
+This document explains what is currently implemented in this branch and how the 3-node run works.
 
 ## Scope
 
-This prototype currently focuses on infrastructure reliability and reproducible execution:
+This prototype currently focuses on infrastructure behavior and reproducible execution:
 
 1. Spawn and manage local subprocesses for test nodes.
 2. Apply profile-driven node configuration and node selection controls.
 3. Enforce deterministic startup/teardown and cleanup behavior.
 4. Persist deterministic artifacts for debugging and review.
-5. Support scenario-driven checks through a plugin-style scenario layer.
+5. Support scenario-driven checks through scenario files.
 
 ## Layered architecture
 
@@ -101,11 +103,11 @@ Key outputs:
 1. `SUMMARY.txt`
 2. `logs/cargo-test-workspace.log`
 3. `logs/pytest-braidpool.log`
-4. `logs/prototype-mock-run.log`
+4. `logs/prototype-run.log`
 
 Runner-level artifacts are nested under:
 
-`tests/artifacts/prototype-checks/<run_id>/prototype-runs/prototype-mock/<run_id>/`
+`tests/artifacts/prototype-checks/<run_id>/prototype-runs/functional-local/<run_id>/`
 
 Key outputs:
 
@@ -133,7 +135,7 @@ Completed in this prototype:
 
 1. Core runner and framework modules.
 2. Profile-driven node selection and runtime controls.
-3. Scenario execution for `idle` and `startup-health`.
+3. Scenario-file execution for `tests/functional/scenarios/three_node_regtest.py`.
 4. Deterministic artifact generation with metadata and resource snapshots.
 5. End-to-end harness tests in pytest.
 
@@ -236,11 +238,11 @@ Located in `tests/framework/process_manager.py`, this class manages subprocess l
 
 The implementation has migrated from prototype-style naming to functional-style:
 
-- ✅ `tests/config/functional.local.toml` (was: prototype.local.toml)
+- `tests/config/functional.local.toml` (was: prototype.local.toml)
   - 3-node Bitcoin + Braidpool topology on localhost
   - Nodes: bitcoin-cpunet, braidpool-a, braidpool-b
   - All nodes default to disabled (enabled via CLI)
   
-- ✅ `tests/config/functional.mock.toml` (was: prototype.mock.toml)
+- `tests/config/functional.mock.toml` (was: prototype.mock.toml)
   - Mock HTTP server topology for testing without real services
   - Supports fast iteration on test scenarios

@@ -1,6 +1,6 @@
-# Prototype Functional Test Harness
+# Prototype TestFramework for SoB Proposal
 
-This prototype tests the feasibility of the proposed functional testing framework.
+This is a prototype of testframework that tests the feasibility of the proposed functional testing framework in SoB Proposal [link](https://gist.github.com/Omswastik-11/08bae1e7eeb0fdbec4d6173f3c46c9fd).
 
 This README shows how to run the workflow and inspect the generated artifacts.
 
