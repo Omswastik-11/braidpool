@@ -14,7 +14,7 @@ import subprocess
 from typing import Any, TextIO
 
 from .artifacts import RunLayout, node_datadir, prepare_run_layout, write_json
-from .config import NodeProcessConfig, ProfileConfig
+from .config import NetworkConfig, NodeProcessConfig
 from .waiters import wait_for_condition, wait_for_tcp_port
 
 try:
@@ -37,10 +37,10 @@ class ManagedProcess:
     stderr_stream: TextIO
 
 
-class ProcessManager:
+class NodeManager:
     """Manage configured node subprocesses and run-level artifact generation."""
 
-    def __init__(self, profile: ProfileConfig, *, clean_artifacts: bool = True) -> None:
+    def __init__(self, profile: NetworkConfig, *, clean_artifacts: bool = True) -> None:
         """Initialize manager state and prepare run directories."""
 
         self.profile = profile
@@ -48,8 +48,9 @@ class ProcessManager:
         self.processes: dict[str, ManagedProcess] = {}
         self.start_failures: dict[str, str] = {}
         self.resource_snapshots: list[dict[str, Any]] = []
+        self.stop_events: list[dict[str, Any]] = []
 
-    def __enter__(self) -> ProcessManager:
+    def __enter__(self) -> NodeManager:
         """Support context manager usage for deterministic setup/teardown."""
 
         return self
@@ -125,6 +126,7 @@ class ProcessManager:
         stderr_stream = stderr_log.open("w", encoding="utf-8")
 
         command = [*config.command, *config.args]
+        command = [part.replace("{datadir}", str(datadir)) for part in command]
         process = subprocess.Popen(
             command,
             cwd=str(self._resolve_workdir(config.workdir)),
@@ -224,6 +226,14 @@ class ProcessManager:
             return
 
         self._terminate_process_tree(managed.process)
+        self.stop_events.append(
+            {
+                "node": name,
+                "pid": managed.process.pid,
+                "returncode": managed.process.returncode,
+                "stopped_utc": datetime.now(timezone.utc).isoformat(),
+            }
+        )
         self._close_streams(managed)
         self.processes.pop(name, None)
 
@@ -294,7 +304,12 @@ class ProcessManager:
             },
             "enabled_nodes": [node.name for node in self.profile.enabled_nodes()],
             "start_failures": self.start_failures,
+            "stop_events": self.stop_events,
             "logs_dir": str(self.layout.logs_dir),
             "nodes_dir": str(self.layout.nodes_dir),
         }
         write_json(self.layout.metadata_file, payload)
+
+
+# Backward-compatible alias while call sites migrate to NodeManager naming.
+ProcessManager = NodeManager

@@ -1,0 +1,77 @@
+[profile]
+name = "functional-local"
+artifacts_root = "tests/artifacts"
+run_id = "local"
+startup_timeout_sec = 60
+shutdown_timeout_sec = 15
+poll_interval_sec = 0.2
+
+[options]
+allow_optional_nodes = true
+profile_goal = "local_subprocess_functional_testing"
+
+[[nodes]]
+name = "bitcoin-cpunet"
+kind = "bitcoin"
+enabled = false
+optional = true
+workdir = "."
+command = ["bitcoind"]
+args = [
+  "-regtest",
+  "-server=1",
+  "-rpcbind=127.0.0.1",
+  "-rpcallowip=127.0.0.1",
+  "-rpcport=18443",
+  "-rpcuser=sob",
+  "-rpcpassword=sobpass",
+  "-zmqpubhashblock=tcp://127.0.0.1:28332",
+  "-printtoconsole=1",
+  "-datadir={datadir}",
+]
+check_port = 18443
+check_host = "127.0.0.1"
+startup_timeout_sec = 30
+
+[[nodes]]
+name = "braidpool-a"
+kind = "braidpool"
+enabled = false
+optional = true
+workdir = "."
+command = ["cargo", "run", "--manifest-path", "node/Cargo.toml", "--bin", "node", "--"]
+args = [
+  "--bind=127.0.0.1:25188",
+  "--bitcoin=127.0.0.1",
+  "--rpcport=18443",
+  "--rpcuser=sob",
+  "--rpcpass=sobpass",
+  "--zmqhashblockport=28332",
+  "--network=cpunet",
+  "--datadir={datadir}",
+]
+check_port = 25188
+check_host = "127.0.0.1"
+startup_timeout_sec = 300
+
+[[nodes]]
+name = "braidpool-b"
+kind = "braidpool"
+enabled = false
+optional = true
+workdir = "."
+command = ["cargo", "run", "--manifest-path", "node/Cargo.toml", "--bin", "node", "--"]
+args = [
+  "--bind=127.0.0.1:25189",
+  "--bitcoin=127.0.0.1",
+  "--rpcport=18443",
+  "--rpcuser=sob",
+  "--rpcpass=sobpass",
+  "--zmqhashblockport=28332",
+  "--network=cpunet",
+  "--addnode=127.0.0.1:25188",
+  "--datadir={datadir}",
+]
+check_port = 25189
+check_host = "127.0.0.1"
+startup_timeout_sec = 300

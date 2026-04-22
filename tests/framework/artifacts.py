@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 from typing import Any
 
-from .config import ProfileConfig
+from .config import NetworkConfig
 
 
 @dataclass
@@ -22,7 +22,7 @@ class RunLayout:
     resources_file: Path
 
 
-def prepare_run_layout(profile: ProfileConfig, *, clean_existing: bool = True) -> RunLayout:
+def prepare_run_layout(profile: NetworkConfig, *, clean_existing: bool = True) -> RunLayout:
     """Create deterministic run directories and return their layout description."""
 
     run_dir = profile.artifacts_root / profile.name / profile.run_id

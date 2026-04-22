@@ -6,11 +6,11 @@ from typing import Any, Callable
 import http.client
 import time
 
-from .process_manager import ProcessManager
+from .process_manager import NodeManager
 from .waiters import wait_for_tcp_port
 
 
-ScenarioHandler = Callable[[ProcessManager, float], dict[str, Any]]
+ScenarioHandler = Callable[[NodeManager, float], dict[str, Any]]
 
 
 def _probe_http_health(host: str, port: int, timeout_sec: float) -> tuple[bool, int | None, str | None]:
@@ -28,7 +28,7 @@ def _probe_http_health(host: str, port: int, timeout_sec: float) -> tuple[bool, 
         conn.close()
 
 
-def _scenario_idle(manager: ProcessManager, duration_sec: float) -> dict[str, Any]:
+def _scenario_idle(manager: NodeManager, duration_sec: float) -> dict[str, Any]:
     """Baseline scenario that keeps started nodes alive for a short duration."""
 
     if duration_sec > 0:
@@ -41,7 +41,7 @@ def _scenario_idle(manager: ProcessManager, duration_sec: float) -> dict[str, An
     }
 
 
-def _scenario_startup_health(manager: ProcessManager, duration_sec: float) -> dict[str, Any]:
+def _scenario_startup_health(manager: NodeManager, duration_sec: float) -> dict[str, Any]:
     """Scenario that verifies node process state, TCP readiness, and mock HTTP probe."""
 
     details: dict[str, dict[str, Any]] = {}
@@ -116,7 +116,7 @@ def available_scenarios() -> list[str]:
     return sorted(SCENARIOS.keys())
 
 
-def run_named_scenario(name: str, manager: ProcessManager, duration_sec: float) -> dict[str, Any]:
+def run_named_scenario(name: str, manager: NodeManager, duration_sec: float) -> dict[str, Any]:
     """Execute a registered scenario by name and return its structured result."""
 
     handler = SCENARIOS.get(name)

@@ -30,8 +30,8 @@ class NodeProcessConfig:
 
 
 @dataclass
-class ProfileConfig:
-    """Resolved profile configuration used by the process manager and runner."""
+class NetworkConfig:
+    """Resolved network configuration used by node lifecycle orchestration."""
 
     name: str
     repo_root: Path
@@ -40,6 +40,7 @@ class ProfileConfig:
     startup_timeout_sec: float
     shutdown_timeout_sec: float
     poll_interval_sec: float
+    source_path: Path | None = None
     options: dict[str, Any] = field(default_factory=dict)
     nodes: list[NodeProcessConfig] = field(default_factory=list)
 
@@ -47,6 +48,51 @@ class ProfileConfig:
         """Return only nodes that are currently enabled after selection rules."""
 
         return [node for node in self.nodes if node.enabled]
+
+    def select_nodes(
+        self,
+        *,
+        only: list[str] | None = None,
+        enable: list[str] | None = None,
+        disable: list[str] | None = None,
+    ) -> NetworkConfig:
+        """Apply node selection controls and return self for fluent chaining."""
+
+        apply_node_selection(
+            self,
+            only_nodes=only,
+            enable_nodes=enable,
+            disable_nodes=disable,
+        )
+        return self
+
+    def validate(self) -> None:
+        """Validate core configuration invariants expected by lifecycle manager."""
+
+        if not self.nodes:
+            raise ValueError("NetworkConfig must define at least one node")
+
+        names = [node.name for node in self.nodes]
+        if len(set(names)) != len(names):
+            raise ValueError("NetworkConfig node names must be unique")
+
+        for node in self.nodes:
+            if not node.command:
+                raise ValueError(f"Node '{node.name}' must define a non-empty command")
+
+    @classmethod
+    def load_profile(
+        cls,
+        path: str | Path,
+        *,
+        repo_root: str | Path | None = None,
+        overrides: dict[str, Any] | None = None,
+    ) -> NetworkConfig:
+        """Load a profile from TOML and return a NetworkConfig."""
+
+        cfg = load_profile(path, repo_root=repo_root, overrides=overrides)
+        cfg.validate()
+        return cfg
 
 
 def _resolve_path(path_value: str, base_dir: Path) -> Path:
@@ -124,8 +170,8 @@ def load_profile(
     *,
     repo_root: str | Path | None = None,
     overrides: dict[str, Any] | None = None,
-) -> ProfileConfig:
-    """Load and validate a profile TOML file into a resolved ProfileConfig.
+) -> NetworkConfig:
+    """Load and validate a profile TOML file into a resolved NetworkConfig.
 
     Optional overrides can update nested profile fields before final coercion.
     """
@@ -148,7 +194,7 @@ def load_profile(
 
     artifacts_root_raw = str(profile_raw.get("artifacts_root", "tests/artifacts"))
 
-    profile = ProfileConfig(
+    profile = NetworkConfig(
         name=str(profile_raw.get("name", path.stem)),
         repo_root=repo_root_path,
         artifacts_root=_resolve_path(artifacts_root_raw, repo_root_path),
@@ -156,15 +202,18 @@ def load_profile(
         startup_timeout_sec=float(profile_raw.get("startup_timeout_sec", 20.0)),
         shutdown_timeout_sec=float(profile_raw.get("shutdown_timeout_sec", 10.0)),
         poll_interval_sec=float(profile_raw.get("poll_interval_sec", 0.2)),
+        source_path=path,
         options=dict(options_raw),
         nodes=_coerce_nodes(nodes_raw),
     )
+
+    profile.validate()
 
     return profile
 
 
 def apply_node_selection(
-    profile: ProfileConfig,
+    profile: NetworkConfig,
     *,
     only_nodes: list[str] | None = None,
     enable_nodes: list[str] | None = None,
@@ -195,3 +244,7 @@ def apply_node_selection(
         for node in profile.nodes:
             if node.name in disable:
                 node.enabled = False
+
+
+# Backward-compatible alias while docs and call sites migrate to NetworkConfig naming.
+ProfileConfig = NetworkConfig
